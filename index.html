@@ -46,6 +46,9 @@
     body.dark .reply-btn { color: #86efac; }
     .reply-composer { display: none; margin: 0 10px 6px; padding: 7px 10px; border-left: 3px solid #25d366; background: rgba(255,255,255,.9); border-radius: 7px; }
     body.dark .reply-composer { background: #202c33; }
+    #typingStatus { min-height: 0; padding: 0 14px; color: #075e54; font-size: 13px; background: rgba(236,229,221,.78); }
+    #typingStatus:not(:empty) { padding-top: 5px; padding-bottom: 5px; }
+    body.dark #typingStatus { color: #86efac; background: rgba(11,20,26,.82); }
     .reply-composer button { padding: 3px 7px; margin-left: 8px; }
     .call-tools { display: flex; gap: 5px; align-items: center; padding: 0 8px 8px; background: #ece5dd; }
     body.dark .call-tools { background: #0b141a; }
@@ -77,6 +80,7 @@
     <button id="videoCall" type="button" title="Piga video call">&#x1F4F9;</button>
   </div>
   <div id="replyComposer" class="reply-composer"></div>
+  <div id="typingStatus" aria-live="polite"></div>
   <div id="chat"></div>
   <div class="bar">
     <label class="photo-btn" for="photo" title="Chagua picha">&#x1F4F7;</label>
@@ -122,6 +126,7 @@
     const searchInput = document.getElementById("search");
     const photoInput = document.getElementById("photo");
     const onlineLabel = document.getElementById("online");
+    const typingStatus = document.getElementById("typingStatus");
     let unreadFromOthers = 0;
 
     nameInput.value = localStorage.getItem("chatName") || "";
@@ -159,7 +164,9 @@
 
     const presenceRef = ref(db, "watu");
     const myPresenceRef = push(presenceRef);
+    const myTypingRef = ref(db, "typing/" + myPresenceRef.key);
     let presenceStarted = false;
+    let typingTimer = null;
     let allowNotifications = false;
     setTimeout(() => { allowNotifications = true; }, 1500);
 
@@ -195,6 +202,35 @@
       onlineLabel.textContent = "Online: " + count;
       onlineLabel.title = names.length ? "Online: " + names.join(", ") : "Hakuna mtu online";
     });
+
+    onValue(ref(db, "typing"), (snapshot) => {
+      const currentName = nameInput.value.trim() || "Mimi";
+      const activeNames = Object.values(snapshot.val() || {})
+        .filter((entry) => entry && entry.jina && entry.jina !== currentName)
+        .map((entry) => entry.jina);
+      typingStatus.textContent = activeNames.length
+        ? activeNames.length === 1
+          ? activeNames[0] + " anaandika..."
+          : activeNames.slice(0, 2).join(", ") + " wanaandika..."
+        : "";
+    });
+
+    function updateTyping() {
+      const text = messageInput.value.trim();
+      if (!text) {
+        clearTimeout(typingTimer);
+        remove(myTypingRef);
+        return;
+      }
+
+      const name = nameInput.value.trim() || "Mimi";
+      set(myTypingRef, { jina: name, time: serverTimestamp() });
+      onDisconnect(myTypingRef).remove();
+      clearTimeout(typingTimer);
+      typingTimer = setTimeout(() => remove(myTypingRef), 1800);
+    }
+
+    messageInput.addEventListener("input", updateTyping);
 
     let replyTarget = null;
     const replyComposer = document.getElementById("replyComposer");
@@ -249,6 +285,8 @@
       if (replyTarget) data.reply = { name: replyTarget.name, text: replyTarget.text };
       push(chatRef, data);
       messageInput.value = "";
+      clearTimeout(typingTimer);
+      remove(myTypingRef);
       replyTarget = null;
       replyComposer.style.display = "none";
     }
