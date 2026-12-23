@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat Mtandaoni</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #ece5dd; }
+    .header { background: #075e54; color: white; padding: 15px; text-align: center; font-size: 20px; font-weight: bold; }
+    .name { text-align: center; padding: 8px; background: #ece5dd; }
+    #jina { width: min(280px, 90vw); padding: 10px; border-radius: 16px; border: 1px solid #ccc; }
+    #chat { height: calc(100vh - 143px); overflow-y: auto; padding: 10px 10px 80px; display: flex; flex-direction: column; }
+    .message { max-width: 78%; padding: 9px 12px; border-radius: 13px; margin: 5px; overflow-wrap: anywhere; box-shadow: 0 1px 1px rgba(0,0,0,.12); }
+    .mine { background: #dcf8c6; align-self: flex-end; }
+    .friend { background: white; align-self: flex-start; }
+    .name-label { font-size: 12px; color: #075e54; display: block; margin-bottom: 3px; }
+    .bar { display: flex; gap: 6px; padding: 10px; background: white; position: fixed; bottom: 0; left: 0; right: 0; }
+    #ujumbe { flex: 1; min-width: 0; padding: 12px 15px; border-radius: 20px; border: 1px solid #ccc; }
+    button { padding: 12px 18px; background: #25d366; color: white; border: none; border-radius: 20px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div class="header">CHAT MTANDAONI &#x1F4AC;</div>
+  <div class="name"><input id="jina" placeholder="Jina lako"></div>
+  <div id="chat"></div>
+  <div class="bar">
+    <input id="ujumbe" placeholder="Andika ujumbe..." maxlength="1000">
+    <button id="send" type="button">TUMA</button>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+    import { getDatabase, ref, push, onChildAdded, query, limitToLast } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDrJqkOF9aXjadnBFd06irhxJqyz9CzRVE",
+      authDomain: "chat--yangu.firebaseapp.com",
+      databaseURL: "https://chat--yangu-default-rtdb.firebaseio.com",
+      projectId: "chat--yangu",
+      storageBucket: "chat--yangu.firebasestorage.app",
+      messagingSenderId: "609871526899",
+      appId: "1:609871526899:web:bb2e533e78d07d3f117086",
+      measurementId: "G-5J02BX8PX8"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const chatRef = ref(db, "ujumbe");
+    const recentMessages = query(chatRef, limitToLast(100));
+    const chatBox = document.getElementById("chat");
+    const nameInput = document.getElementById("jina");
+    const messageInput = document.getElementById("ujumbe");
+
+    nameInput.value = localStorage.getItem("chatName") || "";
+    nameInput.addEventListener("change", () => {
+      localStorage.setItem("chatName", nameInput.value.trim());
+    });
+
+    function escapeText(value) {
+      const span = document.createElement("span");
+      span.textContent = value;
+      return span.innerHTML;
+    }
+
+    onChildAdded(recentMessages, (snapshot) => {
+      const message = snapshot.val();
+      if (!message || typeof message.text !== "string") return;
+
+      const div = document.createElement("div");
+      const name = typeof message.jina === "string" ? message.jina : "Mgeni";
+      div.className = "message " + (name === (nameInput.value.trim() || "Mimi") ? "mine" : "friend");
+      div.innerHTML = "<b class=\"name-label\">" + escapeText(name) + "</b>" + escapeText(message.text);
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    });
+
+    function sendMessage() {
+      const text = messageInput.value.trim();
+      const name = nameInput.value.trim() || "Mimi";
+      if (!text) return;
+
+      localStorage.setItem("chatName", name);
+      push(chatRef, { jina: name, text: text, time: Date.now() });
+      messageInput.value = "";
+    }
+
+    document.getElementById("send").addEventListener("click", sendMessage);
+    messageInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") sendMessage();
+    });
+  </script>
+</body>
+</html>
