@@ -1,5 +1,5 @@
 const CACHE = "chat-mtandaoni-v2";
-const ASSETS = ["./", "./index.html", "./chat-icon.svg", "./manifest.json"];
+const ASSETS = ["./", "./index.html", "./chat-icon.svg", "./manifest.json", "./chat-bg.svg"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));
